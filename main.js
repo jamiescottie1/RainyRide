@@ -542,6 +542,13 @@ const sound = (() => {
       const o = ac.createOscillator(); o.frequency.value = f; o.connect(hum); o.start();
     }
   }
+  // Schedule a change only when the target really moved, so audio events don't pile up
+  const targets = new Map();
+  function glide(param, value, seconds) {
+    if (targets.get(param) === value) return;
+    targets.set(param, value);
+    param.setTargetAtTime(value, ac.currentTime, seconds);
+  }
   function note(freq, at, length, vol) {
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.value = freq; o.connect(g).connect(master);
@@ -556,9 +563,9 @@ const sound = (() => {
     update() {
       if (!ac || ac.state !== 'running') return;
       const t = ac.currentTime;
-      rainFilter.frequency.setTargetAtTime(lerp(5200, 650, aura), t, .12);
-      rainGain.gain.setTargetAtTime(.32 * lerp(.45, 1, rainAmount), t, .4);
-      hum.gain.setTargetAtTime(.012 * aura * (phase === 'done' ? .4 : 1), t, .15);
+      glide(rainFilter.frequency, aura > .5 ? 650 : 5200, .15);
+      glide(rainGain.gain, phase === 'done' ? .19 : .32, phase === 'done' ? 1.5 : .4);
+      glide(hum.gain, aura > .5 ? (phase === 'done' ? .005 : .012) : 0, .15);
       if (phase === 'play' && held && flow > .75 && t > nextPlink) {   // plinks rise as the letters fill
         const scale = [0, 2, 4, 7, 9];
         const step = Math.floor(fill * 9) + Math.floor(rand(3));
